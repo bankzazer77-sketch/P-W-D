@@ -785,9 +785,12 @@
 
       <div class="sidebar-footer">
         <div id="lastUpdatedLabel">กำลังโหลดข้อมูล...</div>
-        <a id="sheetExternalLink" href="#" target="_blank" class="sidebar-link">
+        <a id="sheetExternalLink" href="https://docs.google.com/spreadsheets/d/1y49cXVNYn9b2GRvrbXfDAsZuxNUABxUP5j6ZnFO1OBs/edit" target="_blank" rel="noopener" class="sidebar-link">
           เปิด Google Sheets ต้นฉบับ ↗
         </a>
+        <button type="button" onclick="openApiConfigPanel()" class="sidebar-link" style="background:none;border:none;padding:0;cursor:pointer;text-align:left;font-family:inherit;color:#94A3B8;">
+          ⚙ ตั้งค่า GAS Web App URL
+        </button>
       </div>
     </aside>
 
@@ -854,6 +857,15 @@
   </div>
 
   <script>
+    // =========================================================================
+    // ตั้งค่า Web App URL ของ Google Apps Script (สำหรับเปิดบน GitHub Pages)
+    // วิธีหา URL: ใน Apps Script กด Deploy > Manage deployments > คัดลอก Web app URL
+    // ต้องขึ้นต้นด้วย https://script.google.com/macros/s/AKfycb.../exec
+    // (ห้ามใช้ Script ID ที่ขึ้นต้นด้วย 1jG8N85h...)
+    // =========================================================================
+    const DEFAULT_GAS_API_URL = "";
+    const API_URL_STORAGE_KEY = "PWD_GAS_API_URL";
+
     // Global State
     let rawData = null;
     const state = {
@@ -886,6 +898,81 @@
       loadData(false);
     });
 
+    function getEffectiveApiUrl() {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const fromQuery = (params.get('api') || '').trim();
+        if (fromQuery) {
+          localStorage.setItem(API_URL_STORAGE_KEY, fromQuery);
+          return fromQuery;
+        }
+        const fromStorage = (localStorage.getItem(API_URL_STORAGE_KEY) || '').trim();
+        if (fromStorage) return fromStorage;
+      } catch (e) {
+        // Ignore storage errors
+      }
+      return (DEFAULT_GAS_API_URL || '').trim();
+    }
+
+    function isValidGasWebAppUrl(url) {
+      return /^https:\/\/script\.google\.com\/(?:a\/macros\/[^/]+\/|macros\/)s\/AKfycb[A-Za-z0-9_-]+\/exec(\?.*)?$/.test(url);
+    }
+
+    function openApiConfigPanel(errorDetail) {
+      const currentUrl = getEffectiveApiUrl();
+      const isLikelyScriptId = /\/macros\/s\/1[A-Za-z0-9_-]{30,}\/exec/.test(currentUrl);
+      const warningHtml = errorDetail
+        ? '<div style="margin-bottom:12px;padding:10px 12px;background:var(--accent-red-soft);border:1px solid #FECACA;border-radius:4px;color:var(--accent-red);font-size:12px;">' + escapeHtml(errorDetail) + '</div>'
+        : '';
+      const scriptIdHint = isLikelyScriptId
+        ? '<div style="margin-bottom:12px;padding:10px 12px;background:var(--accent-amber-soft);border:1px solid #FDE68A;border-radius:4px;color:var(--accent-amber);font-size:12px;">ตรวจพบว่า URL ที่ใส่อาจเป็น <b>Script ID</b> ไม่ใช่ <b>Web App Deployment URL</b> (URL ที่ถูกต้องต้องมีรหัสขึ้นต้นด้วย <code>AKfycb...</code>)</div>'
+        : '';
+
+      document.getElementById('mainContent').innerHTML =
+        '<div class="panel" style="max-width:720px;margin:12px auto;">' +
+        '<div class="panel-header"><div><div class="panel-title">ตั้งค่าการเชื่อมต่อ Google Apps Script Web App API</div><div class="panel-subtitle">สำหรับใช้งานผ่าน GitHub Pages (https://bankzazer77-sketch.github.io/P-W-D/)</div></div></div>' +
+        '<div class="panel-body">' +
+        warningHtml +
+        scriptIdHint +
+        '<ol style="padding-left:18px;margin-bottom:14px;color:var(--text-secondary);line-height:1.8;font-size:12.5px;">' +
+        '<li>เปิดโปรเจกต์ Google Apps Script แล้วนำไฟล์ <code>code.gs</code> เวอร์ชันล่าสุดไปวางและกด <b>Save</b></li>' +
+        '<li>กด <b>Deploy (ทำให้ใช้งานได้)</b> → <b>New deployment (การทำให้ใช้งานได้รายการใหม่)</b></li>' +
+        '<li>เลือกประเภทเป็น <b>Web app</b>, Execute as: <b>Me</b>, Who has access: <b>Anyone (ทุกคน)</b></li>' +
+        '<li>คัดลอก <b>Web app URL</b> (รูปแบบ <code>https://script.google.com/macros/s/AKfycb.../exec</code>) มาวางด้านล่าง</li>' +
+        '</ol>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">' +
+        '<input id="apiUrlInput" type="url" class="flat-input" style="flex:1;min-width:280px;" placeholder="https://script.google.com/macros/s/AKfycb.../exec" value="' + escapeAttr(currentUrl) + '" />' +
+        '<button class="btn btn-primary" onclick="saveApiUrlAndReload()">บันทึกและเชื่อมต่อ</button>' +
+        (currentUrl ? '<button class="btn" onclick="clearSavedApiUrl()">ล้างค่า</button>' : '') +
+        '</div>' +
+        '<div style="margin-top:10px;font-size:11.5px;color:var(--text-muted);">หมายเหตุ: เมื่อทดสอบผ่านแล้ว แนะนำให้นำ URL นี้ไปใส่ในตัวแปร <code>DEFAULT_GAS_API_URL</code> ในไฟล์ <code>index.html</code> บน GitHub เพื่อให้ผู้ใช้งานทุกคนเปิดดูได้ทันทีโดยไม่ต้องกรอกซ้ำ</div>' +
+        '</div></div>';
+    }
+
+    function saveApiUrlAndReload() {
+      const input = document.getElementById('apiUrlInput');
+      const val = input ? input.value.trim() : '';
+      if (!isValidGasWebAppUrl(val)) {
+        openApiConfigPanel('รูปแบบ URL ไม่ถูกต้อง — ต้องเป็น Web App URL ที่ขึ้นต้นด้วย https://script.google.com/macros/s/AKfycb.../exec');
+        return;
+      }
+      try {
+        localStorage.setItem(API_URL_STORAGE_KEY, val);
+      } catch (e) {
+        // Ignore storage errors
+      }
+      loadData(true);
+    }
+
+    function clearSavedApiUrl() {
+      try {
+        localStorage.removeItem(API_URL_STORAGE_KEY);
+      } catch (e) {
+        // Ignore storage errors
+      }
+      openApiConfigPanel();
+    }
+
     function loadData(forceRefresh) {
       const btn = document.getElementById('refreshBtn');
       btn.disabled = true;
@@ -896,6 +983,7 @@
           '<div class="loading-state"><div class="spinner"></div><div>กำลังดึงข้อมูลจาก Google Sheets ทั้ง 3 แผ่นงาน...</div></div>';
       }
 
+      // 1) หากเปิดใน Google Apps Script HtmlService โดยตรง
       if (typeof google !== 'undefined' && google.script && google.script.run) {
         google.script.run
           .withSuccessHandler(function (data) {
@@ -911,12 +999,50 @@
               escapeHtml(err.message || String(err)) + '</div></div>';
           })
           .getDashboardData(Boolean(forceRefresh));
-      } else {
+        return;
+      }
+
+      // 2) หากเปิดผ่าน GitHub Pages หรือเว็บภายนอก — ดึงข้อมูลผ่าน GAS Web App JSON API
+      const apiUrl = getEffectiveApiUrl();
+      if (!apiUrl || !isValidGasWebAppUrl(apiUrl)) {
         btn.disabled = false;
         btn.textContent = '↻ รีเฟรชข้อมูล';
-        document.getElementById('mainContent').innerHTML =
-          '<div class="panel"><div class="panel-body">กรุณาเปิดผ่าน Google Apps Script Web App (Deploy as Web App) เพื่อเชื่อมต่อข้อมูล Google Sheets</div></div>';
+        document.getElementById('lastUpdatedLabel').textContent = 'ยังไม่ได้ตั้งค่า Web App URL';
+        openApiConfigPanel(apiUrl ? 'Web App URL ไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง' : '');
+        return;
       }
+
+      const sep = apiUrl.indexOf('?') === -1 ? '?' : '&';
+      const fetchUrl = apiUrl + sep + 'forceRefresh=' + Boolean(forceRefresh) + '&_t=' + Date.now();
+
+      fetch(fetchUrl, { method: 'GET', redirect: 'follow' })
+        .then(function (response) {
+          if (!response.ok) {
+            throw new Error('HTTP Error ' + response.status + ' (ตรวจสอบการ Deploy และสิทธิ์ Anyone)');
+          }
+          return response.text();
+        })
+        .then(function (text) {
+          var data;
+          try {
+            data = JSON.parse(text);
+          } catch (parseErr) {
+            throw new Error('เซิร์ฟเวอร์ไม่ได้ส่งข้อมูล JSON กลับมา (กรุณาตรวจสอบว่าได้ Deploy code.gs เวอร์ชันล่าสุดและตั้งค่า Who has access เป็น Anyone แล้ว)');
+          }
+          if (data && data.error) {
+            throw new Error(data.message || 'เกิดข้อผิดพลาดจาก Google Apps Script');
+          }
+          onDataLoaded(data);
+        })
+        .catch(function (err) {
+          console.error('GAS fetch error:', err);
+          document.getElementById('lastUpdatedLabel').textContent = 'เชื่อมต่อฐานข้อมูลไม่สำเร็จ';
+          openApiConfigPanel('ไม่สามารถโหลดข้อมูลได้: ' + (err && err.message ? err.message : String(err)));
+        })
+        .finally(function () {
+          btn.disabled = false;
+          btn.textContent = '↻ รีเฟรชข้อมูล';
+        });
     }
 
     function onDataLoaded(data) {
