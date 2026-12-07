@@ -16,13 +16,44 @@ const CACHE_KEY = 'PROCUREMENT_DASHBOARD_DATA_V2';
 const CACHE_TTL_SEC = 300; // 5 minutes
 
 /**
- * Web App Entrypoint
+ * Web App API Entrypoint
+ * - ค่าเริ่มต้น: คืนค่าเป็น JSON สำหรับเรียกผ่าน fetch() จาก GitHub Pages (https://bankzazer77-sketch.github.io/P-W-D/)
+ * - หากส่ง ?callback=fn จะคืนค่าเป็น JSONP
+ * - หากส่ง ?mode=html จะเปิดหน้า index.html ผ่าน Google Apps Script โดยตรง
  */
-function doGet() {
-  return HtmlService.createHtmlOutputFromFile('index')
-    .setTitle('Procurement Workload Dashboard — FY 2570')
-    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)
-    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+function doGet(e) {
+  const params = (e && e.parameter) ? e.parameter : {};
+
+  if (params.mode === 'html') {
+    return HtmlService.createHtmlOutputFromFile('index')
+      .setTitle('Procurement Workload Dashboard — FY 2570')
+      .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)
+      .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+  }
+
+  const forceRefresh = params.forceRefresh === 'true';
+  var responsePayload;
+  try {
+    responsePayload = getDashboardData(forceRefresh);
+  } catch (err) {
+    responsePayload = {
+      error: true,
+      message: err && err.message ? err.message : String(err)
+    };
+  }
+
+  const jsonText = JSON.stringify(responsePayload);
+
+  if (params.callback) {
+    const safeCallback = String(params.callback).replace(/[^a-zA-Z0-9_$.]/g, '');
+    if (safeCallback) {
+      return ContentService.createTextOutput(safeCallback + '(' + jsonText + ');')
+        .setMimeType(ContentService.MimeType.JAVASCRIPT);
+    }
+  }
+
+  return ContentService.createTextOutput(jsonText)
+    .setMimeType(ContentService.MimeType.JSON);
 }
 
 /**
@@ -83,10 +114,10 @@ function getDashboardData(forceRefresh) {
     urgentItems: urgentItems
   };
 
-  // Cache if within 100KB limit per key; chunk if larger
+  // Cache if within 100KB UTF-8 byte limit per key
   try {
     const json = JSON.stringify(payload);
-    if (json.length < 95000) {
+    if (Utilities.newBlob(json).getBytes().length < 95000) {
       cache.put(CACHE_KEY, json, CACHE_TTL_SEC);
     }
   } catch (e) {
