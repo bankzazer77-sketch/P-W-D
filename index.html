@@ -1,0 +1,1530 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Procurement Workload Dashboard — FY 2570</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg-canvas: #F8FAFC;
+      --bg-surface: #FFFFFF;
+      --bg-subtle: #F1F5F9;
+      --bg-sidebar: #0F172A;
+      --bg-sidebar-hover: #1E293B;
+      --bg-sidebar-active: #1E40AF;
+      --border-hairline: #E2E8F0;
+      --border-strong: #CBD5E1;
+      --text-primary: #0F172A;
+      --text-secondary: #475569;
+      --text-muted: #64748B;
+      --accent-blue: #1E40AF;
+      --accent-blue-soft: #EFF6FF;
+      --accent-teal: #0D9488;
+      --accent-teal-soft: #F0FDFA;
+      --accent-amber: #B45309;
+      --accent-amber-soft: #FFFBEB;
+      --accent-red: #B91C1C;
+      --accent-red-soft: #FEF2F2;
+      --radius: 4px;
+      --font-sans: 'Inter', 'IBM Plex Sans Thai', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+      --sidebar-width: 268px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      font-size: 13px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Layout Shell */
+    .app-shell {
+      display: flex;
+      min-height: 100vh;
+    }
+
+    /* Left Sidebar */
+    .sidebar {
+      width: var(--sidebar-width);
+      background-color: var(--bg-sidebar);
+      color: #E2E8F0;
+      display: flex;
+      flex-direction: column;
+      border-right: 1px solid #1E293B;
+      position: fixed;
+      top: 0;
+      bottom: 0;
+      left: 0;
+      z-index: 40;
+      transition: transform 0.2s ease;
+    }
+
+    .sidebar-brand {
+      padding: 18px 18px 14px;
+      border-bottom: 1px solid #1E293B;
+    }
+
+    .brand-eyebrow {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #94A3B8;
+      margin-bottom: 4px;
+    }
+
+    .brand-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: #FFFFFF;
+      letter-spacing: -0.01em;
+    }
+
+    .sidebar-section-label {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #64748B;
+      padding: 14px 18px 6px;
+    }
+
+    .nav-menu {
+      list-style: none;
+      padding: 0 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .nav-btn {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 12px;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: var(--radius);
+      color: #CBD5E1;
+      font-family: var(--font-sans);
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      text-align: left;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .nav-btn:hover {
+      background-color: var(--bg-sidebar-hover);
+      color: #FFFFFF;
+    }
+
+    .nav-btn.active {
+      background-color: var(--bg-sidebar-active);
+      color: #FFFFFF;
+      font-weight: 600;
+    }
+
+    .nav-btn-left {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+    }
+
+    .nav-btn-left span {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .nav-badge {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      padding: 1px 6px;
+      border-radius: var(--radius);
+      background-color: rgba(255, 255, 255, 0.1);
+      color: #E2E8F0;
+      flex-shrink: 0;
+    }
+
+    /* Sidebar Officer Quick-List */
+    .sidebar-officers {
+      flex: 1;
+      overflow-y: auto;
+      padding: 0 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .officer-nav-btn {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 10px;
+      border-radius: var(--radius);
+      background: transparent;
+      border: 1px solid transparent;
+      color: #94A3B8;
+      font-family: var(--font-sans);
+      font-size: 12px;
+      cursor: pointer;
+      text-align: left;
+    }
+
+    .officer-nav-btn:hover {
+      background-color: var(--bg-sidebar-hover);
+      color: #F8FAFC;
+    }
+
+    .officer-nav-btn.active {
+      background-color: #1E293B;
+      border-color: #3B82F6;
+      color: #FFFFFF;
+      font-weight: 600;
+    }
+
+    .sidebar-footer {
+      padding: 12px 14px;
+      border-top: 1px solid #1E293B;
+      font-size: 11px;
+      color: #94A3B8;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .sidebar-link {
+      color: #93C5FD;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+    }
+
+    .sidebar-link:hover {
+      text-decoration: underline;
+    }
+
+    /* Main Content Area */
+    .main-area {
+      flex: 1;
+      margin-left: var(--sidebar-width);
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    /* Top Control Bar */
+    .topbar {
+      background-color: var(--bg-surface);
+      border-bottom: 1px solid var(--border-hairline);
+      padding: 12px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 30;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .mobile-menu-btn {
+      display: none;
+      padding: 6px 9px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-surface);
+      border-radius: var(--radius);
+      cursor: pointer;
+      color: var(--text-primary);
+    }
+
+    .page-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-primary);
+      letter-spacing: -0.01em;
+    }
+
+    .page-subtitle {
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+
+    .topbar-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .control-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .control-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    select.flat-select, input.flat-input {
+      height: 32px;
+      padding: 0 10px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      background-color: var(--bg-surface);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 12.5px;
+      font-weight: 500;
+      outline: none;
+    }
+
+    select.flat-select:focus, input.flat-input:focus {
+      border-color: var(--accent-blue);
+    }
+
+    .btn {
+      height: 32px;
+      padding: 0 12px;
+      border-radius: var(--radius);
+      border: 1px solid var(--border-strong);
+      background-color: var(--bg-surface);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background-color 0.12s ease, border-color 0.12s ease;
+    }
+
+    .btn:hover {
+      background-color: var(--bg-subtle);
+    }
+
+    .btn-primary {
+      background-color: var(--accent-blue);
+      border-color: var(--accent-blue);
+      color: #FFFFFF;
+    }
+
+    .btn-primary:hover {
+      background-color: #1E3A8A;
+    }
+
+    .btn-sm {
+      height: 26px;
+      padding: 0 8px;
+      font-size: 11px;
+    }
+
+    /* Segmented Quarter Filter */
+    .quarter-bar {
+      background-color: var(--bg-surface);
+      border-bottom: 1px solid var(--border-hairline);
+      padding: 8px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .segmented-group {
+      display: inline-flex;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      overflow: hidden;
+      background-color: var(--bg-subtle);
+    }
+
+    .seg-btn {
+      padding: 5px 11px;
+      border: none;
+      border-right: 1px solid var(--border-strong);
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .seg-btn:last-child {
+      border-right: none;
+    }
+
+    .seg-btn.active {
+      background-color: var(--text-primary);
+      color: #FFFFFF;
+    }
+
+    /* Content Container */
+    .content-wrap {
+      padding: 20px 24px 36px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    /* KPI Grid */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .kpi-grid.kpi-grid-5 {
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+    }
+
+    .kpi-card {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .kpi-label {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .kpi-value {
+      font-family: var(--font-mono);
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--text-primary);
+      letter-spacing: -0.02em;
+    }
+
+    .kpi-meta {
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      padding: 1px 6px;
+      border-radius: var(--radius);
+      font-size: 10.5px;
+      font-weight: 600;
+      border: 1px solid transparent;
+    }
+
+    .tag-blue { background: var(--accent-blue-soft); color: var(--accent-blue); border-color: #BFDBFE; }
+    .tag-teal { background: var(--accent-teal-soft); color: var(--accent-teal); border-color: #99F6E4; }
+    .tag-amber { background: var(--accent-amber-soft); color: var(--accent-amber); border-color: #FDE68A; }
+    .tag-red { background: var(--accent-red-soft); color: var(--accent-red); border-color: #FECACA; }
+    .tag-slate { background: var(--bg-subtle); color: var(--text-secondary); border-color: var(--border-strong); }
+
+    /* Panel / Card */
+    .panel {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+
+    .panel-header {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border-hairline);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background-color: var(--bg-surface);
+    }
+
+    .panel-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .panel-subtitle {
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+
+    .panel-body {
+      padding: 16px;
+    }
+
+    /* Two-column Analytics Grid */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .chart-box {
+      position: relative;
+      height: 280px;
+      width: 100%;
+    }
+
+    /* 7 Procurement Methods Grid */
+    .method-grid {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .method-card {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius);
+      padding: 10px 12px;
+      cursor: pointer;
+      text-align: left;
+      transition: border-color 0.12s ease, background-color 0.12s ease;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .method-card:hover {
+      border-color: var(--accent-blue);
+      background-color: var(--bg-canvas);
+    }
+
+    .method-card.selected {
+      border-color: var(--accent-blue);
+      background-color: var(--accent-blue-soft);
+    }
+
+    .method-code {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--accent-blue);
+    }
+
+    .method-name {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-primary);
+      line-height: 1.3;
+      min-height: 30px;
+    }
+
+    .method-val {
+      font-family: var(--font-mono);
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .method-sub {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--text-muted);
+    }
+
+    /* Data Tables */
+    .table-wrap {
+      overflow-x: auto;
+      width: 100%;
+    }
+
+    table.data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+
+    table.data-table th {
+      background-color: var(--bg-subtle);
+      color: var(--text-secondary);
+      font-weight: 600;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      padding: 9px 12px;
+      border-bottom: 1px solid var(--border-strong);
+      text-align: left;
+      white-space: nowrap;
+    }
+
+    table.data-table th.num, table.data-table td.num {
+      text-align: right;
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    table.data-table td {
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--border-hairline);
+      color: var(--text-primary);
+      vertical-align: middle;
+    }
+
+    table.data-table tbody tr:hover {
+      background-color: var(--bg-canvas);
+    }
+
+    table.data-table tbody tr.clickable-row {
+      cursor: pointer;
+    }
+
+    table.data-table tfoot td {
+      background-color: var(--bg-subtle);
+      font-weight: 700;
+      border-top: 1px solid var(--border-strong);
+      padding: 9px 12px;
+    }
+
+    /* Progress Bar (flat 4px) */
+    .bar-track {
+      width: 80px;
+      height: 6px;
+      background-color: var(--bg-subtle);
+      border-radius: 2px;
+      overflow: hidden;
+      display: inline-block;
+      vertical-align: middle;
+    }
+
+    .bar-fill {
+      height: 100%;
+      background-color: var(--accent-blue);
+    }
+
+    /* Pagination */
+    .table-footer {
+      padding: 10px 16px;
+      border-top: 1px solid var(--border-hairline);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+
+    /* Loading Overlay */
+    .loading-state {
+      padding: 60px 20px;
+      text-align: center;
+      color: var(--text-secondary);
+    }
+
+    .spinner {
+      width: 28px;
+      height: 28px;
+      border: 2px solid var(--border-strong);
+      border-top-color: var(--accent-blue);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      margin: 0 auto 12px;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* Backdrop for mobile sidebar */
+    .sidebar-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      z-index: 35;
+    }
+
+    /* Responsive Breakpoints */
+    @media (max-width: 1200px) {
+      .method-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+      .kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 900px) {
+      .sidebar {
+        transform: translateX(-100%);
+      }
+      .sidebar.open {
+        transform: translateX(0);
+      }
+      .sidebar-backdrop.open {
+        display: block;
+      }
+      .main-area {
+        margin-left: 0;
+      }
+      .mobile-menu-btn {
+        display: inline-flex;
+      }
+      .grid-2 {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 600px) {
+      .method-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .kpi-grid {
+        grid-template-columns: 1fr;
+      }
+      .topbar, .quarter-bar, .content-wrap {
+        padding-left: 14px;
+        padding-right: 14px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="sidebar-backdrop" id="sidebarBackdrop" onclick="toggleSidebar(false)"></div>
+
+  <div class="app-shell">
+    <!-- Left Sidebar Menu -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-brand">
+        <div class="brand-eyebrow">FY 2570 • PROCUREMENT</div>
+        <div class="brand-title">ระบบสรุปภาระงานจัดซื้อ</div>
+      </div>
+
+      <div class="sidebar-section-label">แผ่นงาน &amp; มุมมอง (Sheets)</div>
+      <ul class="nav-menu" id="sheetMenu">
+        <li>
+          <button class="nav-btn active" data-view="overview" onclick="setView('overview')">
+            <span class="nav-btn-left">
+              <span>ภาพรวม ACTIVE ทั้งหมด</span>
+            </span>
+            <span class="nav-badge" id="badge-overview">0</span>
+          </button>
+        </li>
+        <li>
+          <button class="nav-btn" data-view="summary" onclick="setView('summary')">
+            <span class="nav-btn-left">
+              <span>สรุปแผน 70 (Final)</span>
+            </span>
+            <span class="nav-badge" id="badge-summary">0</span>
+          </button>
+        </li>
+        <li>
+          <button class="nav-btn" data-view="final" onclick="setView('final')">
+            <span class="nav-btn-left">
+              <span>แผนจัดซื้อ 70 (Final)</span>
+            </span>
+            <span class="nav-badge" id="badge-final">0</span>
+          </button>
+        </li>
+        <li>
+          <button class="nav-btn" data-view="urgent" onclick="setView('urgent')">
+            <span class="nav-btn-left">
+              <span>แผนจัดซื้อ 70 (เร่งด่วน)</span>
+            </span>
+            <span class="nav-badge" id="badge-urgent">0</span>
+          </button>
+        </li>
+      </ul>
+
+      <div class="sidebar-section-label">เจ้าหน้าที่จัดซื้อ (Officers)</div>
+      <div class="sidebar-officers" id="sidebarOfficers">
+        <!-- Populated dynamically -->
+      </div>
+
+      <div class="sidebar-footer">
+        <div id="lastUpdatedLabel">กำลังโหลดข้อมูล...</div>
+        <a id="sheetExternalLink" href="#" target="_blank" class="sidebar-link">
+          เปิด Google Sheets ต้นฉบับ ↗
+        </a>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="mobile-menu-btn" onclick="toggleSidebar(true)" aria-label="Open menu">☰</button>
+          <div>
+            <div class="page-title" id="viewTitle">ภาพรวม ACTIVE ทั้งหมด</div>
+            <div class="page-subtitle" id="viewSubtitle">รายงานภาระงานตามค่างานที่ได้รับมอบหมาย (Fiscal Year 2570)</div>
+          </div>
+        </div>
+
+        <div class="topbar-controls">
+          <div class="control-group">
+            <span class="control-label">เจ้าหน้าที่:</span>
+            <select id="officerSelect" class="flat-select" onchange="setOfficer(this.value)">
+              <option value="ALL">ทุกคน (All Officers)</option>
+            </select>
+          </div>
+          <div class="control-group">
+            <span class="control-label">ปีงบฯ:</span>
+            <select id="fySelect" class="flat-select" onchange="setFiscalYear(this.value)">
+              <option value="ALL">ทุกปีงบฯ</option>
+            </select>
+          </div>
+          <button class="btn btn-primary" onclick="loadData(true)" id="refreshBtn">
+            ↻ รีเฟรชข้อมูล
+          </button>
+        </div>
+      </header>
+
+      <!-- Quarter & Status Filter Bar -->
+      <div class="quarter-bar">
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+          <span class="control-label">ไตรมาส (Fiscal Quarter):</span>
+          <div class="segmented-group" id="quarterGroup">
+            <button class="seg-btn active" data-q="ALL" onclick="setQuarter('ALL')">ทุกไตรมาส</button>
+            <button class="seg-btn" data-q="Q1" onclick="setQuarter('Q1')">Q1 (ต.ค.-ธ.ค.)</button>
+            <button class="seg-btn" data-q="Q2" onclick="setQuarter('Q2')">Q2 (ม.ค.-มี.ค.)</button>
+            <button class="seg-btn" data-q="Q3" onclick="setQuarter('Q3')">Q3 (เม.ย.-มิ.ย.)</button>
+            <button class="seg-btn" data-q="Q4" onclick="setQuarter('Q4')">Q4 (ก.ค.-ก.ย.)</button>
+          </div>
+        </div>
+
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <span class="control-label">สถานะงาน:</span>
+          <div class="segmented-group" id="statusGroup">
+            <button class="seg-btn active" data-s="ACTIVE" onclick="setStatusFilter('ACTIVE')">ACTIVE เท่านั้น</button>
+            <button class="seg-btn" data-s="ALL" onclick="setStatusFilter('ALL')">ทั้งหมด (รวมรอจ่าย/ยกเลิก)</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Main Content -->
+      <main class="content-wrap" id="mainContent">
+        <div class="loading-state">
+          <div class="spinner"></div>
+          <div>กำลังดึงข้อมูลจาก Google Sheets ทั้ง 3 แผ่นงาน...</div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    // Global State
+    let rawData = null;
+    const state = {
+      view: 'overview',      // 'overview' | 'summary' | 'final' | 'urgent'
+      officer: 'ALL',        // 'ALL' or officer name
+      fiscalYear: 'ALL',     // 'ALL' or '2570', etc.
+      quarter: 'ALL',        // 'ALL' | 'Q1' | 'Q2' | 'Q3' | 'Q4'
+      statusFilter: 'ACTIVE',// 'ACTIVE' | 'ALL'
+      methodFilter: 'ALL',   // 'ALL' | '4.1'..'4.7'
+      searchQuery: '',
+      page: 1,
+      pageSize: 50
+    };
+
+    const METHODS = [
+      { key: '4.1', code: '4.1', label: 'เจาะจง / เจาะจง+' },
+      { key: '4.2', code: '4.2', label: 'เจาะจง 79 วรรค 2' },
+      { key: '4.3', code: '4.3', label: 'เจาะจงเกิน 5 แสน / +' },
+      { key: '4.4', code: '4.4', label: 'คัดเลือก / คัดเลือก+' },
+      { key: '4.5', code: '4.5', label: 'เจาะจงสัญญา / +' },
+      { key: '4.6', code: '4.6', label: 'เจาะจงเกิน 5 แสนสัญญา / +' },
+      { key: '4.7', code: '4.7', label: 'e-bidding / e-bidding+' }
+    ];
+
+    let chartQuarterInstance = null;
+    let chartMethodInstance = null;
+
+    // Initialize on load
+    window.addEventListener('DOMContentLoaded', function () {
+      loadData(false);
+    });
+
+    function loadData(forceRefresh) {
+      const btn = document.getElementById('refreshBtn');
+      btn.disabled = true;
+      btn.textContent = 'กำลังโหลด...';
+
+      if (!rawData || forceRefresh) {
+        document.getElementById('mainContent').innerHTML =
+          '<div class="loading-state"><div class="spinner"></div><div>กำลังดึงข้อมูลจาก Google Sheets ทั้ง 3 แผ่นงาน...</div></div>';
+      }
+
+      if (typeof google !== 'undefined' && google.script && google.script.run) {
+        google.script.run
+          .withSuccessHandler(function (data) {
+            btn.disabled = false;
+            btn.textContent = '↻ รีเฟรชข้อมูล';
+            onDataLoaded(data);
+          })
+          .withFailureHandler(function (err) {
+            btn.disabled = false;
+            btn.textContent = '↻ รีเฟรชข้อมูล';
+            document.getElementById('mainContent').innerHTML =
+              '<div class="panel"><div class="panel-body" style="color:var(--accent-red);">เกิดข้อผิดพลาดในการโหลดข้อมูล: ' +
+              escapeHtml(err.message || String(err)) + '</div></div>';
+          })
+          .getDashboardData(Boolean(forceRefresh));
+      } else {
+        btn.disabled = false;
+        btn.textContent = '↻ รีเฟรชข้อมูล';
+        document.getElementById('mainContent').innerHTML =
+          '<div class="panel"><div class="panel-body">กรุณาเปิดผ่าน Google Apps Script Web App (Deploy as Web App) เพื่อเชื่อมต่อข้อมูล Google Sheets</div></div>';
+      }
+    }
+
+    function onDataLoaded(data) {
+      rawData = data;
+      document.getElementById('lastUpdatedLabel').textContent = 'อัปเดตล่าสุด: ' + data.generatedAt;
+      document.getElementById('sheetExternalLink').href = data.spreadsheetUrl;
+
+      // Update sidebar badges
+      const activeFinal = data.finalItems.filter(function (i) { return i.isActive; }).length;
+      const activeUrgent = data.urgentItems.filter(function (i) { return i.isActive; }).length;
+      document.getElementById('badge-overview').textContent = formatInt(activeFinal + activeUrgent);
+      document.getElementById('badge-summary').textContent = formatInt(data.summary.plans.length);
+      document.getElementById('badge-final').textContent = formatInt(data.finalItems.length);
+      document.getElementById('badge-urgent').textContent = formatInt(data.urgentItems.length);
+
+      // Populate Officer Select & Sidebar list
+      const officerSelect = document.getElementById('officerSelect');
+      officerSelect.innerHTML = '<option value="ALL">ทุกคน (All Officers)</option>';
+      data.officers.forEach(function (off) {
+        const opt = document.createElement('option');
+        opt.value = off;
+        opt.textContent = off;
+        officerSelect.appendChild(opt);
+      });
+      officerSelect.value = state.officer;
+
+      // Populate Fiscal Year Select
+      const fySelect = document.getElementById('fySelect');
+      fySelect.innerHTML = '<option value="ALL">ทุกปีงบประมาณ</option>';
+      data.fiscalYears.forEach(function (fy) {
+        const opt = document.createElement('option');
+        opt.value = fy;
+        opt.textContent = 'ปีงบฯ ' + fy;
+        fySelect.appendChild(opt);
+      });
+
+      renderSidebarOfficers();
+      render();
+    }
+
+    function renderSidebarOfficers() {
+      if (!rawData) return;
+      const container = document.getElementById('sidebarOfficers');
+      const allActive = rawData.finalItems.concat(rawData.urgentItems).filter(function (i) { return i.isActive; });
+
+      // Compute active weight per officer
+      const weightByOfficer = {};
+      allActive.forEach(function (item) {
+        if (!item.officer) return;
+        weightByOfficer[item.officer] = (weightByOfficer[item.officer] || 0) + item.weight;
+      });
+
+      let html =
+        '<button class="officer-nav-btn ' + (state.officer === 'ALL' ? 'active' : '') + '" onclick="setOfficer(\'ALL\')">' +
+        '<span>ทุกคน (ภาพรวม)</span>' +
+        '<span class="mono" style="font-size:10.5px;">' + rawData.officers.length + ' คน</span>' +
+        '</button>';
+
+      rawData.officers.forEach(function (off) {
+        const w = round2(weightByOfficer[off] || 0);
+        html +=
+          '<button class="officer-nav-btn ' + (state.officer === off ? 'active' : '') + '" onclick="setOfficer(\'' + escapeAttr(off) + '\')">' +
+          '<span>' + escapeHtml(off) + '</span>' +
+          '<span class="mono" style="font-size:10.5px;">' + w.toFixed(1) + '</span>' +
+          '</button>';
+      });
+
+      container.innerHTML = html;
+    }
+
+    // Navigation & Filter Setters
+    function setView(view) {
+      state.view = view;
+      state.methodFilter = 'ALL';
+      state.searchQuery = '';
+      state.page = 1;
+
+      document.querySelectorAll('#sheetMenu .nav-btn').forEach(function (btn) {
+        btn.classList.toggle('active', btn.getAttribute('data-view') === view);
+      });
+
+      const titles = {
+        overview: ['ภาพรวม ACTIVE ทั้งหมด', 'รวมภาระงาน Active จากแผนจัดซื้อ 70 (Final) และ แผนจัดซื้อ 70 (เร่งด่วน) รายไตรมาส'],
+        summary: ['สรุปแผน 70 (Final)', 'ข้อมูลสรุปแผนงาน ตารางคำนวณภาระงาน และงานเบิกคงค้าง 69+70'],
+        final: ['แผนจัดซื้อ 70 (Final)', 'รายละเอียดรายการจัดซื้อในแผน 70 (Final) แยกตามเจ้าหน้าที่และวิธีซื้อ'],
+        urgent: ['แผนจัดซื้อ 70 (เร่งด่วน)', 'รายละเอียดรายการจัดซื้อเร่งด่วน 70 แยกตามเจ้าหน้าที่และขั้นตอนเอกสาร']
+      };
+      document.getElementById('viewTitle').textContent = titles[view][0];
+      document.getElementById('viewSubtitle').textContent = titles[view][1];
+
+      toggleSidebar(false);
+      render();
+    }
+
+    function setOfficer(officer) {
+      state.officer = officer;
+      state.page = 1;
+      document.getElementById('officerSelect').value = officer;
+      renderSidebarOfficers();
+      toggleSidebar(false);
+      render();
+    }
+
+    function setFiscalYear(fy) {
+      state.fiscalYear = fy;
+      state.page = 1;
+      render();
+    }
+
+    function setQuarter(q) {
+      state.quarter = q;
+      state.page = 1;
+      document.querySelectorAll('#quarterGroup .seg-btn').forEach(function (b) {
+        b.classList.toggle('active', b.getAttribute('data-q') === q);
+      });
+      render();
+    }
+
+    function setStatusFilter(s) {
+      state.statusFilter = s;
+      state.page = 1;
+      document.querySelectorAll('#statusGroup .seg-btn').forEach(function (b) {
+        b.classList.toggle('active', b.getAttribute('data-s') === s);
+      });
+      render();
+    }
+
+    function toggleMethodFilter(methodKey) {
+      state.methodFilter = state.methodFilter === methodKey ? 'ALL' : methodKey;
+      state.page = 1;
+      render();
+    }
+
+    function onSearchChange(val) {
+      state.searchQuery = val.trim().toLowerCase();
+      state.page = 1;
+      renderTableOnly();
+    }
+
+    function setPage(p) {
+      state.page = p;
+      renderTableOnly();
+    }
+
+    function toggleSidebar(open) {
+      document.getElementById('sidebar').classList.toggle('open', open);
+      document.getElementById('sidebarBackdrop').classList.toggle('open', open);
+    }
+
+    // Core Data Filtering
+    function getScopedItems(ignoreMethodFilter) {
+      if (!rawData) return [];
+      let items = [];
+      if (state.view === 'final') {
+        items = rawData.finalItems;
+      } else if (state.view === 'urgent') {
+        items = rawData.urgentItems;
+      } else {
+        items = rawData.finalItems.concat(rawData.urgentItems);
+      }
+
+      return items.filter(function (item) {
+        if (state.statusFilter === 'ACTIVE' && !item.isActive) return false;
+        if (state.officer !== 'ALL' && item.officer !== state.officer) return false;
+        if (state.fiscalYear !== 'ALL' && item.fiscalYear !== state.fiscalYear) return false;
+        if (state.quarter !== 'ALL' && item.quarter !== state.quarter) return false;
+        if (!ignoreMethodFilter && state.methodFilter !== 'ALL' && item.methodKey !== state.methodFilter) return false;
+        return true;
+      });
+    }
+
+    // Main Render Router
+    function render() {
+      if (!rawData) return;
+      if (state.view === 'summary') {
+        renderSummaryView();
+      } else {
+        renderWorkloadDashboardView();
+      }
+    }
+
+    // =========================================================================
+    // VIEW: Overview / Final / Urgent Workload Dashboard
+    // =========================================================================
+    function renderWorkloadDashboardView() {
+      const itemsAllMethods = getScopedItems(true);
+      const itemsFiltered = getScopedItems(false);
+
+      // Compute KPIs
+      let totalWeight = 0;
+      let totalBudget = 0;
+      let activeCount = 0;
+      let winnerCount = 0;
+      let completedCount = 0;
+      const planSet = {};
+
+      itemsFiltered.forEach(function (i) {
+        totalWeight += i.weight;
+        totalBudget += i.budget;
+        if (i.isActive) activeCount++;
+        if (i.hasWinner) winnerCount++;
+        if (i.isCompleted) completedCount++;
+        if (i.planNo) planSet[i.planNo] = true;
+      });
+
+      const officerBadge = state.officer === 'ALL' ? 'ทุกคน' : state.officer;
+      const qBadge = state.quarter === 'ALL' ? 'ทุกไตรมาส' : state.quarter;
+
+      let html = '';
+
+      // 1. KPI Grid
+      html += '<div class="kpi-grid kpi-grid-5">';
+      html += kpiCardHtml('ค่างานที่ได้รับมอบหมาย (Workload)', round2(totalWeight).toFixed(1),
+        '<span class="tag tag-blue">' + escapeHtml(officerBadge) + '</span><span class="tag tag-slate">' + escapeHtml(qBadge) + '</span>');
+      html += kpiCardHtml('จำนวนรายการ (Items)', formatInt(itemsFiltered.length),
+        '<span class="tag tag-teal">ACTIVE ' + formatInt(activeCount) + '</span><span>จาก ' + formatInt(Object.keys(planSet).length) + ' แผน</span>');
+      html += kpiCardHtml('งบประมาณรวม (Budget)', formatCurrency(totalBudget),
+        '<span>ช่อง AC • บาท (THB)</span>');
+      html += kpiCardHtml('ความคืบหน้าประกาศผู้ชนะ (BN)', formatInt(winnerCount) + ' / ' + formatInt(itemsFiltered.length),
+        '<span class="tag tag-teal">' + (itemsFiltered.length ? Math.round((winnerCount / itemsFiltered.length) * 100) : 0) + '% Announced</span>');
+      html += kpiCardHtml('ความคืบหน้าลงนามสัญญา', formatInt(completedCount) + ' / ' + formatInt(itemsFiltered.length),
+        '<span class="tag tag-amber">' + (itemsFiltered.length ? Math.round((completedCount / itemsFiltered.length) * 100) : 0) + '% Completed</span>');
+      html += '</div>';
+
+      // 2. 7 Procurement Methods Breakdown Cards
+      html += '<div class="panel">';
+      html += '<div class="panel-header"><div><div class="panel-title">จำแนกตามวิธีจัดซื้อ (Procurement Method — 7 ประเภท)</div><div class="panel-subtitle">คลิกที่การ์ดเพื่อกรองตารางรายการด้านล่าง</div></div>';
+      if (state.methodFilter !== 'ALL') {
+        html += '<button class="btn btn-sm" onclick="toggleMethodFilter(\'' + state.methodFilter + '\')">ล้างตัวกรองวิธีซื้อ ✕</button>';
+      }
+      html += '</div>';
+      html += '<div class="panel-body"><div class="method-grid">';
+
+      METHODS.forEach(function (m) {
+        const subset = itemsAllMethods.filter(function (i) { return i.methodKey === m.key; });
+        const wSum = subset.reduce(function (acc, i) { return acc + i.weight; }, 0);
+        const bSum = subset.reduce(function (acc, i) { return acc + i.budget; }, 0);
+        const isSelected = state.methodFilter === m.key;
+
+        html += '<button class="method-card ' + (isSelected ? 'selected' : '') + '" onclick="toggleMethodFilter(\'' + m.key + '\')">';
+        html += '<div class="method-code">METHOD ' + m.code + '</div>';
+        html += '<div class="method-name">' + escapeHtml(m.label) + '</div>';
+        html += '<div class="method-val">' + round2(wSum).toFixed(1) + ' <span style="font-size:11px;font-weight:500;color:var(--text-muted);">ค่างาน</span></div>';
+        html += '<div class="method-sub">' + formatInt(subset.length) + ' รายการ • ' + formatCompactMoney(bSum) + '</div>';
+        html += '</button>';
+      });
+
+      html += '</div></div></div>';
+
+      // 3. Charts Row (Quarterly Workload & Officer/Method Comparison)
+      html += '<div class="grid-2">';
+      html += '<div class="panel"><div class="panel-header"><div><div class="panel-title">ภาระงานรายไตรมาสปีงบประมาณ (Fiscal Quarters)</div><div class="panel-subtitle">ค่างาน (Weight) และจำนวนรายการแยก Q1–Q4</div></div></div><div class="panel-body"><div class="chart-box"><canvas id="chartQuarter"></canvas></div></div></div>';
+      html += '<div class="panel"><div class="panel-header"><div><div class="panel-title">' + (state.officer === 'ALL' ? 'เปรียบเทียบค่างานรายเจ้าหน้าที่ (All Officers)' : 'สัดส่วนค่างานตามวิธีจัดซื้อ (' + escapeHtml(state.officer) + ')') + '</div><div class="panel-subtitle">เรียงตามค่างานที่ได้รับมอบหมาย</div></div></div><div class="panel-body"><div class="chart-box"><canvas id="chartSecondary"></canvas></div></div></div>';
+      html += '</div>';
+
+      // 4. Officer Summary Matrix (when ALL officers selected)
+      if (state.officer === 'ALL') {
+        html += renderOfficerMatrixHtml(itemsFiltered);
+      }
+
+      // 5. Detailed Items Table
+      html += '<div class="panel" id="detailTablePanel">';
+      html += '<div class="panel-header">';
+      html += '<div><div class="panel-title">รายการงานจัดซื้อ (Procurement Items)</div><div class="panel-subtitle" id="tableCountSubtitle">แสดงผลตามตัวกรองปัจจุบัน</div></div>';
+      html += '<div style="display:flex;gap:8px;align-items:center;">';
+      html += '<input type="text" class="flat-input" placeholder="ค้นหา เลขแผน / ชื่อรายการ / หน่วยงาน..." value="' + escapeAttr(state.searchQuery) + '" oninput="onSearchChange(this.value)" style="width:240px;" />';
+      html += '</div></div>';
+      html += '<div id="detailTableContainer"></div>';
+      html += '</div>';
+
+      document.getElementById('mainContent').innerHTML = html;
+
+      renderCharts(itemsFiltered);
+      renderTableOnly();
+    }
+
+    function renderOfficerMatrixHtml(items) {
+      const map = {};
+      items.forEach(function (i) {
+        const off = i.officer || 'ไม่ระบุเจ้าหน้าที่';
+        if (!map[off]) {
+          map[off] = { officer: off, weight: 0, count: 0, budget: 0, q1: 0, q2: 0, q3: 0, q4: 0, otherQ: 0 };
+        }
+        map[off].weight += i.weight;
+        map[off].count += 1;
+        map[off].budget += i.budget;
+        if (i.quarter === 'Q1') map[off].q1 += i.weight;
+        else if (i.quarter === 'Q2') map[off].q2 += i.weight;
+        else if (i.quarter === 'Q3') map[off].q3 += i.weight;
+        else if (i.quarter === 'Q4') map[off].q4 += i.weight;
+        else map[off].otherQ += i.weight;
+      });
+
+      const list = Object.values(map).sort(function (a, b) { return b.weight - a.weight; });
+      const maxW = list.length ? Math.max.apply(null, list.map(function (x) { return x.weight; })) : 1;
+
+      let totW = 0, totC = 0, totB = 0, totQ1 = 0, totQ2 = 0, totQ3 = 0, totQ4 = 0;
+
+      let rowsHtml = '';
+      list.forEach(function (r) {
+        totW += r.weight; totC += r.count; totB += r.budget;
+        totQ1 += r.q1; totQ2 += r.q2; totQ3 += r.q3; totQ4 += r.q4;
+        const pct = maxW > 0 ? Math.round((r.weight / maxW) * 100) : 0;
+
+        rowsHtml += '<tr class="clickable-row" onclick="setOfficer(\'' + escapeAttr(r.officer) + '\')">';
+        rowsHtml += '<td style="font-weight:600;color:var(--accent-blue);">' + escapeHtml(r.officer) + '</td>';
+        rowsHtml += '<td class="num" style="font-weight:700;">' + round2(r.weight).toFixed(1) + '</td>';
+        rowsHtml += '<td><div class="bar-track"><div class="bar-fill" style="width:' + pct + '%;"></div></div></td>';
+        rowsHtml += '<td class="num">' + formatInt(r.count) + '</td>';
+        rowsHtml += '<td class="num">' + round2(r.q1).toFixed(1) + '</td>';
+        rowsHtml += '<td class="num">' + round2(r.q2).toFixed(1) + '</td>';
+        rowsHtml += '<td class="num">' + round2(r.q3).toFixed(1) + '</td>';
+        rowsHtml += '<td class="num">' + round2(r.q4).toFixed(1) + '</td>';
+        rowsHtml += '<td class="num">' + formatCurrency(r.budget) + '</td>';
+        rowsHtml += '</tr>';
+      });
+
+      return '<div class="panel">' +
+        '<div class="panel-header"><div><div class="panel-title">สรุปภาระงานรายเจ้าหน้าที่ (คลิกเพื่อดูรายละเอียดรายบุคคล)</div><div class="panel-subtitle">ค่างานรวม (Workload) แยกรายไตรมาสปีงบประมาณ</div></div></div>' +
+        '<div class="table-wrap"><table class="data-table">' +
+        '<thead><tr>' +
+        '<th>เจ้าหน้าที่จัดซื้อ</th><th class="num">ค่างานรวม</th><th>สัดส่วน</th><th class="num">รายการ</th>' +
+        '<th class="num">Q1</th><th class="num">Q2</th><th class="num">Q3</th><th class="num">Q4</th><th class="num">งบประมาณ (บาท)</th>' +
+        '</tr></thead>' +
+        '<tbody>' + (rowsHtml || '<tr><td colspan="9" style="text-align:center;color:var(--text-muted);padding:20px;">ไม่พบข้อมูลตามตัวกรอง</td></tr>') + '</tbody>' +
+        '<tfoot><tr>' +
+        '<td>รวมทั้งหมด (' + list.length + ' คน)</td><td class="num">' + round2(totW).toFixed(1) + '</td><td></td>' +
+        '<td class="num">' + formatInt(totC) + '</td>' +
+        '<td class="num">' + round2(totQ1).toFixed(1) + '</td>' +
+        '<td class="num">' + round2(totQ2).toFixed(1) + '</td>' +
+        '<td class="num">' + round2(totQ3).toFixed(1) + '</td>' +
+        '<td class="num">' + round2(totQ4).toFixed(1) + '</td>' +
+        '<td class="num">' + formatCurrency(totB) + '</td>' +
+        '</tr></tfoot></table></div></div>';
+    }
+
+    function renderTableOnly() {
+      const container = document.getElementById('detailTableContainer');
+      if (!container) return;
+
+      let items = getScopedItems(false);
+      if (state.searchQuery) {
+        const q = state.searchQuery;
+        items = items.filter(function (i) {
+          return (i.planNo && i.planNo.toLowerCase().indexOf(q) !== -1) ||
+                 (i.planName && i.planName.toLowerCase().indexOf(q) !== -1) ||
+                 (i.itemName && i.itemName.toLowerCase().indexOf(q) !== -1) ||
+                 (i.mainDept && i.mainDept.toLowerCase().indexOf(q) !== -1) ||
+                 (i.officer && i.officer.toLowerCase().indexOf(q) !== -1);
+        });
+      }
+
+      const total = items.length;
+      const totalPages = Math.max(1, Math.ceil(total / state.pageSize));
+      if (state.page > totalPages) state.page = totalPages;
+      const start = (state.page - 1) * state.pageSize;
+      const pageItems = items.slice(start, start + state.pageSize);
+
+      const sub = document.getElementById('tableCountSubtitle');
+      if (sub) sub.textContent = 'พบทั้งหมด ' + formatInt(total) + ' รายการ';
+
+      let rowsHtml = '';
+      pageItems.forEach(function (i) {
+        const srcTag = i.source === 'urgent'
+          ? '<span class="tag tag-amber">เร่งด่วน</span>'
+          : '<span class="tag tag-slate">Final</span>';
+
+        const statusTag = i.isCancelled
+          ? '<span class="tag tag-red">ยกเลิก</span>'
+          : (i.isActive ? '<span class="tag tag-teal">' + escapeHtml(i.stage) + '</span>' : '<span class="tag tag-slate">รอจ่ายงาน</span>');
+
+        rowsHtml += '<tr>';
+        rowsHtml += '<td class="mono">' + escapeHtml(i.planNo || '-') + '</td>';
+        rowsHtml += '<td>' + srcTag + '</td>';
+        rowsHtml += '<td><div style="font-weight:600;max-width:260px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="' + escapeAttr(i.itemName || i.planName) + '">' + escapeHtml(i.itemName || i.planName || '-') + '</div><div style="font-size:11px;color:var(--text-muted);">' + escapeHtml(i.mainDept || '') + '</div></td>';
+        rowsHtml += '<td>' + escapeHtml(i.methodLabel) + (i.isSubItem ? ' <span class="tag tag-slate">+</span>' : '') + '</td>';
+        rowsHtml += '<td style="font-weight:500;">' + escapeHtml(i.officer || '-') + '</td>';
+        rowsHtml += '<td class="mono">' + escapeHtml(i.quarter) + (i.assignDateStr ? '<div style="font-size:10px;color:var(--text-muted);">' + i.assignDateStr + '</div>' : '') + '</td>';
+        rowsHtml += '<td class="num" style="font-weight:700;">' + i.weight.toFixed(1) + '</td>';
+        rowsHtml += '<td class="num">' + formatCurrency(i.budget) + '</td>';
+        rowsHtml += '<td>' + statusTag + '</td>';
+        rowsHtml += '</tr>';
+      });
+
+      let html = '<div class="table-wrap"><table class="data-table">' +
+        '<thead><tr>' +
+        '<th>เลขแผน</th><th>แหล่ง</th><th>รายการ / หน่วยงาน</th><th>วิธีจัดซื้อ</th><th>เจ้าหน้าที่</th><th>ไตรมาส / วันที่จ่าย</th><th class="num">ค่างาน</th><th class="num">งบประมาณ</th><th>สถานะ</th>' +
+        '</tr></thead><tbody>' +
+        (rowsHtml || '<tr><td colspan="9" style="text-align:center;color:var(--text-muted);padding:24px;">ไม่พบรายการที่ตรงกับเงื่อนไข</td></tr>') +
+        '</tbody></table></div>';
+
+      html += '<div class="table-footer">' +
+        '<div>แสดง ' + (total ? start + 1 : 0) + '–' + Math.min(start + state.pageSize, total) + ' จาก ' + formatInt(total) + ' รายการ</div>' +
+        '<div style="display:flex;gap:6px;align-items:center;">' +
+        '<button class="btn btn-sm" ' + (state.page <= 1 ? 'disabled' : '') + ' onclick="setPage(' + (state.page - 1) + ')">← ก่อนหน้า</button>' +
+        '<span class="mono">หน้า ' + state.page + ' / ' + totalPages + '</span>' +
+        '<button class="btn btn-sm" ' + (state.page >= totalPages ? 'disabled' : '') + ' onclick="setPage(' + (state.page + 1) + ')">ถัดไป →</button>' +
+        '</div></div>';
+
+      container.innerHTML = html;
+    }
+
+    function renderCharts(items) {
+      if (typeof Chart === 'undefined') return;
+
+      if (chartQuarterInstance) chartQuarterInstance.destroy();
+      if (chartMethodInstance) chartMethodInstance.destroy();
+
+      // Quarter Chart
+      const qKeys = ['Q1', 'Q2', 'Q3', 'Q4', 'ไม่ระบุไตรมาส'];
+      const qWeights = qKeys.map(function (q) {
+        return round2(items.filter(function (i) { return i.quarter === q; }).reduce(function (a, i) { return a + i.weight; }, 0));
+      });
+      const qCounts = qKeys.map(function (q) {
+        return items.filter(function (i) { return i.quarter === q; }).length;
+      });
+
+      const ctxQ = document.getElementById('chartQuarter');
+      if (ctxQ) {
+        chartQuarterInstance = new Chart(ctxQ, {
+          type: 'bar',
+          data: {
+            labels: ['Q1 (ต.ค.-ธ.ค.)', 'Q2 (ม.ค.-มี.ค.)', 'Q3 (เม.ย.-มิ.ย.)', 'Q4 (ก.ค.-ก.ย.)', 'ไม่ระบุวันที่'],
+            datasets: [
+              {
+                label: 'ค่างาน (Workload)',
+                data: qWeights,
+                backgroundColor: '#1E40AF',
+                borderRadius: 4,
+                barPercentage: 0.55
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                callbacks: {
+                  afterLabel: function (ctx) {
+                    return 'จำนวนรายการ: ' + formatInt(qCounts[ctx.dataIndex]) + ' รายการ';
+                  }
+                }
+              }
+            },
+            scales: {
+              x: { grid: { display: false }, ticks: { font: { family: 'IBM Plex Sans Thai', size: 11 } } },
+              y: { beginAtZero: true, grid: { color: '#E2E8F0' }, ticks: { font: { family: 'JetBrains Mono', size: 11 } } }
+            }
+          }
+        });
+      }
+
+      // Secondary Chart: Officer Comparison (if ALL) or Method Breakdown (if single officer)
+      const ctxS = document.getElementById('chartSecondary');
+      if (ctxS) {
+        let labels = [], values = [], color = '#0D9488';
+        if (state.officer === 'ALL') {
+          const map = {};
+          items.forEach(function (i) {
+            const o = i.officer || 'ไม่ระบุ';
+            map[o] = (map[o] || 0) + i.weight;
+          });
+          const sorted = Object.keys(map).map(function (k) { return { k: k, v: round2(map[k]) }; })
+            .sort(function (a, b) { return b.v - a.v; });
+          labels = sorted.map(function (x) { return x.k; });
+          values = sorted.map(function (x) { return x.v; });
+          color = '#0F172A';
+        } else {
+          labels = METHODS.map(function (m) { return m.code + ' ' + m.label.split(' ')[0]; });
+          values = METHODS.map(function (m) {
+            return round2(items.filter(function (i) { return i.methodKey === m.key; }).reduce(function (a, i) { return a + i.weight; }, 0));
+          });
+          color = '#0D9488';
+        }
+
+        chartMethodInstance = new Chart(ctxS, {
+          type: 'bar',
+          data: {
+            labels: labels,
+            datasets: [{
+              label: 'ค่างาน (Workload)',
+              data: values,
+              backgroundColor: color,
+              borderRadius: 4,
+              barPercentage: 0.6
+            }]
+          },
+          options: {
+            indexAxis: 'y',
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              x: { beginAtZero: true, grid: { color: '#E2E8F0' }, ticks: { font: { family: 'JetBrains Mono', size: 11 } } },
+              y: { grid: { display: false }, ticks: { font: { family: 'IBM Plex Sans Thai', size: 11 } } }
+            }
+          }
+        });
+      }
+    }
+
+    // =========================================================================
+    // VIEW: สรุปแผน 70 (Final) Sheet
+    // =========================================================================
+    function renderSummaryView() {
+      const sum = rawData.summary;
+      let plans = sum.plans;
+      let workloadRows = sum.workloadTable;
+      let backlogRows = sum.backlogTable.rows;
+
+      if (state.officer !== 'ALL') {
+        plans = plans.filter(function (p) { return p.officer === state.officer; });
+        workloadRows = workloadRows.filter(function (w) { return w.officer === state.officer; });
+        backlogRows = backlogRows.filter(function (b) { return b.officer === state.officer; });
+      }
+
+      const totPlans = plans.length;
+      const totItems = plans.reduce(function (a, p) { return a + p.itemCount; }, 0);
+      const totBudget1Y = plans.reduce(function (a, p) { return a + p.budget1Yr; }, 0);
+      const totWorkload = workloadRows.reduce(function (a, w) { return a + w.totalWorkload; }, 0);
+
+      let html = '<div class="kpi-grid">';
+      html += kpiCardHtml('จำนวนแผนงาน (Plans)', formatInt(totPlans), '<span class="tag tag-blue">สรุปแผน 70 (Final)</span>');
+      html += kpiCardHtml('จำนวนรายการรวม', formatInt(totItems), '<span>รายการในแผน</span>');
+      html += kpiCardHtml('งบประมาณ 70 ที่ใช้/1ปี', formatCurrency(totBudget1Y), '<span>บาท (THB)</span>');
+      html += kpiCardHtml('ค่างานรวม (ตารางคำนวณภาระงาน)', round2(totWorkload).toFixed(1), '<span>จากตารางคำนวณภาระงานในชีต</span>');
+      html += '</div>';
+
+      // Official Workload Table from Sheet
+      html += '<div class="panel"><div class="panel-header"><div><div class="panel-title">ตารางคำนวณภาระงาน (จากชีต สรุปแผน 70 (Final))</div><div class="panel-subtitle">ค่างานรวม ค่างานตามแผน ค่างานสัญญา+PO และจำนวนโครงการแยกวิธีซื้อ</div></div></div>';
+      html += '<div class="table-wrap"><table class="data-table"><thead><tr>' +
+        '<th>รายชื่อ จนท.</th><th class="num">ค่างานรวม</th><th class="num">ค่างานตามแผน</th><th class="num">ค่างานสัญญา+PO</th>' +
+        '<th class="num">ค่าตรวจงาน</th><th class="num">e-bidding</th><th class="num">คัดเลือก</th><th class="num">เจาะจง</th>' +
+        '</tr></thead><tbody>';
+      workloadRows.forEach(function (w) {
+        html += '<tr class="clickable-row" onclick="setOfficer(\'' + escapeAttr(w.officer) + '\')">' +
+          '<td style="font-weight:600;color:var(--accent-blue);">' + escapeHtml(w.officer) + '</td>' +
+          '<td class="num" style="font-weight:700;">' + w.totalWorkload.toFixed(1) + '</td>' +
+          '<td class="num">' + w.planWorkload.toFixed(1) + '</td>' +
+          '<td class="num">' + w.contractPoWorkload.toFixed(1) + '</td>' +
+          '<td class="num">' + w.inspectionWorkload.toFixed(1) + '</td>' +
+          '<td class="num">' + formatInt(w.ebiddingCount) + '</td>' +
+          '<td class="num">' + formatInt(w.selectionCount) + '</td>' +
+          '<td class="num">' + formatInt(w.specificCount) + '</td></tr>';
+      });
+      html += '</tbody></table></div></div>';
+
+      // Plans Table
+      html += '<div class="panel"><div class="panel-header"><div><div class="panel-title">รายละเอียดแผนงานทั้งหมด (' + formatInt(plans.length) + ' แผน)</div><div class="panel-subtitle">ข้อมูลจากคอลัมน์ A–L ของแผ่นงาน สรุปแผน 70 (Final)</div></div></div>';
+      html += '<div class="table-wrap"><table class="data-table"><thead><tr>' +
+        '<th>เลขแผน</th><th>ชื่อแผนงาน</th><th class="num">รายการ</th><th>วิธีจัดซื้อ</th><th>หน่วยงานหลัก</th><th>เจ้าหน้าที่</th><th class="num">งบ 1 ปี (บาท)</th><th class="num">งบ 1ปี/3ปี (บาท)</th>' +
+        '</tr></thead><tbody>';
+      plans.forEach(function (p) {
+        html += '<tr>' +
+          '<td class="mono">' + escapeHtml(p.planNo) + '</td>' +
+          '<td style="font-weight:500;max-width:280px;">' + escapeHtml(p.planName) + '</td>' +
+          '<td class="num">' + formatInt(p.itemCount) + '</td>' +
+          '<td>' + escapeHtml(p.rawMethod || '-') + '</td>' +
+          '<td>' + escapeHtml(p.mainDept || '-') + '</td>' +
+          '<td style="font-weight:600;">' + escapeHtml(p.officer || '-') + '</td>' +
+          '<td class="num">' + formatCurrency(p.budget1Yr) + '</td>' +
+          '<td class="num">' + formatCurrency(p.budgetMultiYr) + '</td></tr>';
+      });
+      html += '</tbody></table></div></div>';
+
+      document.getElementById('mainContent').innerHTML = html;
+    }
+
+    // Helpers
+    function kpiCardHtml(label, value, metaHtml) {
+      return '<div class="kpi-card">' +
+        '<div class="kpi-label">' + escapeHtml(label) + '</div>' +
+        '<div class="kpi-value">' + value + '</div>' +
+        '<div class="kpi-meta">' + metaHtml + '</div>' +
+        '</div>';
+    }
+
+    function formatInt(n) {
+      return Number(n || 0).toLocaleString('en-US');
+    }
+
+    function formatCurrency(n) {
+      return Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function formatCompactMoney(n) {
+      if (n >= 1e6) return (n / 1e6).toFixed(2) + 'M';
+      if (n >= 1e3) return (n / 1e3).toFixed(1) + 'K';
+      return Number(n || 0).toFixed(0);
+    }
+
+    function round2(n) {
+      return Math.round((n || 0) * 100) / 100;
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function escapeAttr(str) {
+      return escapeHtml(str).replace(/'/g, '&#39;');
+    }
+  </script>
+</body>
+</html>
