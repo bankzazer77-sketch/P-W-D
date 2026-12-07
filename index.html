@@ -863,7 +863,7 @@
     // ต้องขึ้นต้นด้วย https://script.google.com/macros/s/AKfycb.../exec
     // (ห้ามใช้ Script ID ที่ขึ้นต้นด้วย 1jG8N85h...)
     // =========================================================================
-    const DEFAULT_GAS_API_URL = "";
+    const DEFAULT_GAS_API_URL = "https://script.google.com/macros/s/AKfycbzjXrWXdtwwoIMkb9v_lAxxXQnwksZ5knvcOP8k91TUWmCUr-77vHL2Vbiy1K-Q_tT4aw/exec";
     const API_URL_STORAGE_KEY = "PWD_GAS_API_URL";
 
     // Global State
@@ -907,7 +907,7 @@
           return fromQuery;
         }
         const fromStorage = (localStorage.getItem(API_URL_STORAGE_KEY) || '').trim();
-        if (fromStorage) return fromStorage;
+        if (fromStorage && isValidGasWebAppUrl(fromStorage)) return fromStorage;
       } catch (e) {
         // Ignore storage errors
       }
