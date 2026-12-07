@@ -865,6 +865,60 @@
     // =========================================================================
     const DEFAULT_GAS_API_URL = "https://script.google.com/macros/s/AKfycbzjXrWXdtwwoIMkb9v_lAxxXQnwksZ5knvcOP8k91TUWmCUr-77vHL2Vbiy1K-Q_tT4aw/exec";
     const API_URL_STORAGE_KEY = "PWD_GAS_API_URL";
+    const IDB_NAME = "PWD_DASHBOARD_CACHE_V1";
+    const IDB_STORE = "kv";
+    const IDB_KEY = "dashboard_payload";
+
+    function openCacheDb() {
+      return new Promise(function (resolve) {
+        if (!window.indexedDB) { resolve(null); return; }
+        try {
+          const req = indexedDB.open(IDB_NAME, 1);
+          req.onupgradeneeded = function (e) {
+            const db = e.target.result;
+            if (!db.objectStoreNames.contains(IDB_STORE)) {
+              db.createObjectStore(IDB_STORE);
+            }
+          };
+          req.onsuccess = function () { resolve(req.result); };
+          req.onerror = function () { resolve(null); };
+        } catch (e) {
+          resolve(null);
+        }
+      });
+    }
+
+    function readBrowserCache() {
+      return openCacheDb().then(function (db) {
+        if (!db) return null;
+        return new Promise(function (resolve) {
+          try {
+            const tx = db.transaction(IDB_STORE, 'readonly');
+            const req = tx.objectStore(IDB_STORE).get(IDB_KEY);
+            req.onsuccess = function () { resolve(req.result || null); };
+            req.onerror = function () { resolve(null); };
+          } catch (e) {
+            resolve(null);
+          }
+        });
+      });
+    }
+
+    function writeBrowserCache(data) {
+      return openCacheDb().then(function (db) {
+        if (!db) return;
+        return new Promise(function (resolve) {
+          try {
+            const tx = db.transaction(IDB_STORE, 'readwrite');
+            tx.objectStore(IDB_STORE).put(data, IDB_KEY);
+            tx.oncomplete = function () { resolve(); };
+            tx.onerror = function () { resolve(); };
+          } catch (e) {
+            resolve();
+          }
+        });
+      });
+    }
 
     // Global State
     let rawData = null;
@@ -978,13 +1032,12 @@
       btn.disabled = true;
       btn.textContent = 'กำลังโหลด...';
 
-      if (!rawData || forceRefresh) {
-        document.getElementById('mainContent').innerHTML =
-          '<div class="loading-state"><div class="spinner"></div><div>กำลังดึงข้อมูลจาก Google Sheets ทั้ง 3 แผ่นงาน...</div></div>';
-      }
-
       // 1) หากเปิดใน Google Apps Script HtmlService โดยตรง
       if (typeof google !== 'undefined' && google.script && google.script.run) {
+        if (!rawData || forceRefresh) {
+          document.getElementById('mainContent').innerHTML =
+            '<div class="loading-state"><div class="spinner"></div><div>กำลังดึงข้อมูลจาก Google Sheets ทั้ง 3 แผ่นงาน...</div></div>';
+        }
         google.script.run
           .withSuccessHandler(function (data) {
             btn.disabled = false;
@@ -1002,7 +1055,7 @@
         return;
       }
 
-      // 2) หากเปิดผ่าน GitHub Pages หรือเว็บภายนอก — ดึงข้อมูลผ่าน GAS Web App JSON API
+      // 2) หากเปิดผ่าน GitHub Pages หรือเว็บภายนอก — ใช้ Stale-While-Revalidate (Browser Cache + GAS JSON API)
       const apiUrl = getEffectiveApiUrl();
       if (!apiUrl || !isValidGasWebAppUrl(apiUrl)) {
         btn.disabled = false;
@@ -1012,37 +1065,57 @@
         return;
       }
 
-      const sep = apiUrl.indexOf('?') === -1 ? '?' : '&';
-      const fetchUrl = apiUrl + sep + 'forceRefresh=' + Boolean(forceRefresh) + '&_t=' + Date.now();
+      var hasRenderedCache = false;
+      var cacheCheck = (!forceRefresh && !rawData) ? readBrowserCache() : Promise.resolve(null);
 
-      fetch(fetchUrl, { method: 'GET', redirect: 'follow' })
-        .then(function (response) {
-          if (!response.ok) {
-            throw new Error('HTTP Error ' + response.status + ' (ตรวจสอบการ Deploy และสิทธิ์ Anyone)');
-          }
-          return response.text();
-        })
-        .then(function (text) {
-          var data;
-          try {
-            data = JSON.parse(text);
-          } catch (parseErr) {
-            throw new Error('เซิร์ฟเวอร์ไม่ได้ส่งข้อมูล JSON กลับมา (กรุณาตรวจสอบว่าได้ Deploy code.gs เวอร์ชันล่าสุดและตั้งค่า Who has access เป็น Anyone แล้ว)');
-          }
-          if (data && data.error) {
-            throw new Error(data.message || 'เกิดข้อผิดพลาดจาก Google Apps Script');
-          }
-          onDataLoaded(data);
-        })
-        .catch(function (err) {
-          console.error('GAS fetch error:', err);
-          document.getElementById('lastUpdatedLabel').textContent = 'เชื่อมต่อฐานข้อมูลไม่สำเร็จ';
-          openApiConfigPanel('ไม่สามารถโหลดข้อมูลได้: ' + (err && err.message ? err.message : String(err)));
-        })
-        .finally(function () {
-          btn.disabled = false;
-          btn.textContent = '↻ รีเฟรชข้อมูล';
-        });
+      cacheCheck.then(function (cached) {
+        if (cached && cached.finalItems && cached.summary) {
+          hasRenderedCache = true;
+          onDataLoaded(cached);
+          document.getElementById('lastUpdatedLabel').textContent =
+            'อัปเดตล่าสุด: ' + cached.generatedAt + ' (กำลังซิงก์...)';
+        } else if (!rawData || forceRefresh) {
+          document.getElementById('mainContent').innerHTML =
+            '<div class="loading-state"><div class="spinner"></div><div>กำลังดึงข้อมูลจาก Google Sheets ทั้ง 3 แผ่นงาน...</div></div>';
+        }
+
+        const sep = apiUrl.indexOf('?') === -1 ? '?' : '&';
+        const fetchUrl = apiUrl + sep + 'forceRefresh=' + Boolean(forceRefresh) + '&_t=' + Date.now();
+
+        return fetch(fetchUrl, { method: 'GET', redirect: 'follow' })
+          .then(function (response) {
+            if (!response.ok) {
+              throw new Error('HTTP Error ' + response.status + ' (ตรวจสอบการ Deploy และสิทธิ์ Anyone)');
+            }
+            return response.text();
+          })
+          .then(function (text) {
+            var data;
+            try {
+              data = JSON.parse(text);
+            } catch (parseErr) {
+              throw new Error('เซิร์ฟเวอร์ไม่ได้ส่งข้อมูล JSON กลับมา (กรุณาตรวจสอบว่าได้ Deploy code.gs เวอร์ชันล่าสุดและตั้งค่า Who has access เป็น Anyone แล้ว)');
+            }
+            if (data && data.error) {
+              throw new Error(data.message || 'เกิดข้อผิดพลาดจาก Google Apps Script');
+            }
+            writeBrowserCache(data);
+            onDataLoaded(data);
+          })
+          .catch(function (err) {
+            console.error('GAS fetch error:', err);
+            if (hasRenderedCache && rawData) {
+              document.getElementById('lastUpdatedLabel').textContent =
+                'อัปเดตล่าสุด: ' + rawData.generatedAt + ' (แสดงจากแคช)';
+            } else {
+              document.getElementById('lastUpdatedLabel').textContent = 'เชื่อมต่อฐานข้อมูลไม่สำเร็จ';
+              openApiConfigPanel('ไม่สามารถโหลดข้อมูลได้: ' + (err && err.message ? err.message : String(err)));
+            }
+          });
+      }).finally(function () {
+        btn.disabled = false;
+        btn.textContent = '↻ รีเฟรชข้อมูล';
+      });
     }
 
     function onDataLoaded(data) {
